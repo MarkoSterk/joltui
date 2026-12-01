@@ -1,7 +1,7 @@
 {
   "name": "@pro/joltui",
   "publishConfig": {
-    "registry": "https://gitea.izum.pri/api/packages/pro/npm/"
+    "registry": "https://gitea.int.izum.si/api/packages/pro/npm/"
   },
   "repository": {
     "type": "git",
