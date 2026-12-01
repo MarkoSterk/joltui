@@ -4,6 +4,7 @@ import { AuthenticationError, AuthorizationError } from "./auth.js";
 import { NotImplementedError } from "./utilities.js";
 import {RouteFailedError, RouteNotFoundError, RouteParametersError, UnsupportedRouteParameterType} from "./router.js";
 import { DependencyLoadError } from "./lazy.js";
+export { InvalidServerComponentResponseError } from "./errorResponse.js";
 
 class NetworkError extends ResponseError{
     constructor(msg: string, options?: ResponseErrorOptions){

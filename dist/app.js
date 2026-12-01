@@ -1,5 +1,6 @@
 import Router, {} from "./router.js";
 import { isElementCancellation } from "./cancellation.js";
+import { InvalidServerComponentResponseError } from "./errorResponse.js";
 import ErrorHandler, {} from "./errorHandler.js";
 import { CustomElement, } from "./customElement.js";
 import { transformSelector } from "./selectorParser/index.js";
@@ -319,6 +320,10 @@ class App {
     matches(selector) {
         return this.container
             .matches(selector);
+    }
+    /** Returning handles the response but cancels its render/prefetch. */
+    onInvalidServerComponentResponse(error) {
+        throw error;
     }
     handleError = async (error) => {
         if (isElementCancellation(error))

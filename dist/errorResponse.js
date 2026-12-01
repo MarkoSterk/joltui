@@ -40,4 +40,18 @@ export class ResponseError extends Error {
         this.response = options?.response ?? createErrorResponse();
     }
 }
+export class InvalidServerComponentResponseError extends ResponseError {
+    requestedUrl;
+    tagName;
+    groupName;
+    prefetch;
+    constructor(requestedUrl, tagName, groupName, prefetch, response) {
+        super(`Server component '${tagName}' in group '${groupName}' requires X-Joltui-Fragment: 1.`, { response });
+        this.requestedUrl = requestedUrl;
+        this.tagName = tagName;
+        this.groupName = groupName;
+        this.prefetch = prefetch;
+        this.name = "InvalidServerComponentResponseError";
+    }
+}
 //# sourceMappingURL=errorResponse.js.map

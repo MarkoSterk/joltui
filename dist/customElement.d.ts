@@ -131,8 +131,9 @@ export declare abstract class CustomElement<TApp extends App = App> extends HTML
     protected _createFetchHTMLRequest: () => FetchHtmlRequest;
     protected _resolveFetchHTMLRequest: (request: FetchHtmlRequest) => ResolvedFetchHtmlRequest;
     fetchHTML: (request: FetchHtmlRequest, optionsOrSignal?: FetchHtmlOptions | AbortSignal | null) => Promise<string>;
+    protected _fetchHTMLRequest: (request: FetchHtmlRequest, optionsOrSignal: FetchHtmlOptions | AbortSignal | null, prefetch: boolean) => Promise<string>;
     prefetchHTML: (request: FetchHtmlRequest, options?: PrefetchHtmlOptions) => Promise<string>;
-    protected _requestHTML: (request: ResolvedFetchHtmlRequest, signal: AbortSignal | null) => Promise<string>;
+    protected _requestHTML: (request: ResolvedFetchHtmlRequest, signal: AbortSignal | null, prefetch?: boolean) => Promise<string>;
     _checkFetchHTMLError: (response: Response, request: ResolvedFetchHtmlRequest, details?: ErrorResponse) => never;
     rerender: () => Promise<void>;
     protected _waitForSubelements(): Promise<void>;

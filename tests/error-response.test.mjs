@@ -14,7 +14,7 @@ function element() {
 }
 for (const [status, name] of [[400, 'ServerComponentBadRequestResponse'], [401, 'AuthenticationError'], [403, 'AuthorizationError'], [404, 'ServerComponentNotFound'], [418, 'HttpRequestError'], [500, 'InternalServerError'], [503, 'InternalServerError']]) {
     test('component preserves response and error type for ' + status, async t => {
-        t.mock.method(globalThis, 'fetch', async () => new Response('<p>Error ID: abc-123</p>', { status, statusText: 'Failure', headers: { 'x-error-id': 'abc-123' } }));
+        t.mock.method(globalThis, 'fetch', async () => new Response('<p>Error ID: abc-123</p>', { status, statusText: 'Failure', headers: { 'x-error-id': 'abc-123', 'X-Joltui-Fragment': '1' } }));
         await assert.rejects(element()._requestHTML(request, null), error => {
             assert.ok(error instanceof errors[name]);
             assert.equal(error.response.body, '<p>Error ID: abc-123</p>');
@@ -75,7 +75,7 @@ test('empty and malformed bodies do not replace the HTTP error', async () => {
 test('body read failures retain status and headers', async t => {
     const cause = new Error('stream failed');
     t.mock.method(globalThis, 'fetch', async () => {
-        const response = new Response(null, { status: 500, headers: { 'x-error-id': 'abc' } });
+        const response = new Response(null, { status: 500, headers: { 'x-error-id': 'abc', 'X-Joltui-Fragment': '1' } });
         response.text = async () => { throw cause; };
         return response;
     });
@@ -90,7 +90,7 @@ test('cancellation while reading a failed response remains cancellation', async 
     const controller = new AbortController();
     const cause = new Error('cancelled');
     t.mock.method(globalThis, 'fetch', async () => {
-        const response = new Response(null, { status: 500 });
+        const response = new Response(null, { status: 500, headers: { 'X-Joltui-Fragment': '1' } });
         response.text = async () => { controller.abort(cause); throw cause; };
         return response;
     });

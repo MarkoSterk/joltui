@@ -1,4 +1,4 @@
-import { captureErrorResponse, createErrorResponse, type ErrorResponse } from "./errorResponse.js";
+import { captureErrorResponse, createErrorResponse, InvalidServerComponentResponseError, type ErrorResponse } from "./errorResponse.js";
 import App, {
     type AppContainer,
     dataEventEnum,
@@ -7,6 +7,7 @@ import { replaceShorthandAttributes } from "./templateAttributes.js";
 import {
     awaitWithSignal,
     ElementDisconnectedError,
+    ServerComponentResponseCancelledError,
     isElementCancellation,
 } from "./cancellation.js";
 
@@ -940,6 +941,14 @@ export abstract class CustomElement<TApp extends App = App> extends HTMLElement 
         request: FetchHtmlRequest,
         optionsOrSignal: FetchHtmlOptions | AbortSignal | null = {},
     ): Promise<string> => {
+        return this._fetchHTMLRequest(request, optionsOrSignal, false);
+    };
+
+    protected _fetchHTMLRequest = async (
+        request: FetchHtmlRequest,
+        optionsOrSignal: FetchHtmlOptions | AbortSignal | null,
+        prefetch: boolean,
+    ): Promise<string> => {
         const options: FetchHtmlOptions =
             optionsOrSignal instanceof AbortSignal
                 ? { signal: optionsOrSignal }
@@ -971,6 +980,7 @@ export abstract class CustomElement<TApp extends App = App> extends HTMLElement 
             return await this._requestHTML(
                 resolvedRequest,
                 signal,
+                prefetch,
             );
         }
 
@@ -995,6 +1005,7 @@ export abstract class CustomElement<TApp extends App = App> extends HTMLElement 
                 () => this._requestHTML(
                     resolvedRequest,
                     null,
+                    prefetch,
                 ),
             );
 
@@ -1010,19 +1021,20 @@ export abstract class CustomElement<TApp extends App = App> extends HTMLElement 
         request: FetchHtmlRequest,
         options: PrefetchHtmlOptions = {},
     ): Promise<string> => {
-        return await this.fetchHTML(request, {
+        return await this._fetchHTMLRequest(request, {
             signal: null,
             cache: true,
             cacheDuration:
                 options.cacheDuration ??
                 this.app.templatesCacheDuration,
             cacheKey: options.cacheKey ?? null,
-        });
+        }, true);
     };
 
     protected _requestHTML = async (
         request: ResolvedFetchHtmlRequest,
         signal: AbortSignal | null,
+        prefetch = false,
     ): Promise<string> => {
         signal?.throwIfAborted();
         if (!this.app.serverComponentsUrl) {
@@ -1061,6 +1073,15 @@ export abstract class CustomElement<TApp extends App = App> extends HTMLElement 
             );
         }
         signal?.throwIfAborted();
+        if (response.headers.get("X-Joltui-Fragment") !== "1") {
+            const error = new InvalidServerComponentResponseError(
+                url, request.tagName, request.groupName, prefetch,
+                createErrorResponse(context, response),
+            );
+            await this.app.onInvalidServerComponentResponse(error);
+            signal?.throwIfAborted();
+            throw new ServerComponentResponseCancelledError(error);
+        }
         if (!response.ok) {
             const details = await captureErrorResponse(response, context);
             signal?.throwIfAborted();

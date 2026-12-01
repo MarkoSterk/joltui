@@ -26,4 +26,11 @@ export declare class ResponseError extends Error {
     readonly response: ErrorResponse;
     constructor(message: string, options?: ResponseErrorOptions);
 }
+export declare class InvalidServerComponentResponseError extends ResponseError {
+    readonly requestedUrl: string;
+    readonly tagName: string;
+    readonly groupName: string;
+    readonly prefetch: boolean;
+    constructor(requestedUrl: string, tagName: string, groupName: string, prefetch: boolean, response: ErrorResponse);
+}
 //# sourceMappingURL=errorResponse.d.ts.map

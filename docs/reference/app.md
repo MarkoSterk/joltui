@@ -1,5 +1,15 @@
 # App
 
+## Invalid server-component responses
+
+`onInvalidServerComponentResponse(error: InvalidServerComponentResponseError): void | Promise<void>`
+is an overridable method. The default throws the error for application error handlers.
+It is called when a server-component response lacks `X-Joltui-Fragment: 1`, before
+HTTP status handling. Returning cancels the operation with
+`ServerComponentResponseCancelledError`; the response is never read, rendered or cached.
+See [server components](../guide/server-components.md#required-response-header)
+for the error context, prefetch behavior and an opt-in navigation example.
+
 `class App<TApp extends App<TApp>>`: the application root. Extend it; see
 [Application](../guide/application.md).
 

@@ -56,6 +56,66 @@ attributes). `groupName` defaults to `"default"`. The server identifies the comp
     The [Patera](https://patera.markosterk.com) Python framework implements this endpoint in its
     `patera-joltui` extension, with typed group and component handlers.
 
+## Required response header
+
+Every server-component response must include `X-Joltui-Fragment: 1`, including
+non-2xx responses. Existing endpoints must add this header before upgrading.
+For cross-origin endpoints, also expose it with
+`Access-Control-Expose-Headers: X-Joltui-Fragment`.
+
+JoltUI checks the header before HTTP status handling or reading the body. A missing
+header or any value other than `1` produces `InvalidServerComponentResponseError`.
+The response is never rendered or cached. Valid responses retain the usual HTTP
+error handling. This check applies to server-component fetches and prefetches,
+not general `RequestHelper` calls.
+
+The default `App.onInvalidServerComponentResponse(error)` throws the error into
+the existing application error-handling flow. Register it with
+`@handles(InvalidServerComponentResponseError)` or override the hook:
+
+```typescript
+import { App, InvalidServerComponentResponseError } from "@pro/joltui";
+
+class MyApp extends App<MyApp> {
+    override onInvalidServerComponentResponse(
+        error: InvalidServerComponentResponseError,
+    ): void {
+        if (error.prefetch) return;
+
+        // Opt-in recovery for the page currently represented by the browser URL.
+        // Never navigate to error.requestedUrl: it is the fragment POST endpoint.
+        const key = `joltui-fragment-recovery:${location.href}`;
+        const previous = sessionStorage.getItem(key);
+        const now = Date.now();
+        if (previous !== null && now - Number(previous) < 30_000) {
+            throw error; // Let the application error handler show the failure.
+        }
+        sessionStorage.setItem(key, String(now));
+        location.reload();
+    }
+}
+```
+
+Navigation is opt-in because it can discard unsaved state. If your router has not
+yet updated the browser URL, navigate to your application's intended page URL
+instead of reloading. The session guard prevents immediate repeated recovery
+reloads; a repeated failure is left to the application's error handler.
+
+The hook may return a promise. Returning without throwing means "handled, cancel
+this operation", never "accept this markup". Direct `fetchHTML`, `prefetchHTML`,
+render and initialization callers receive `ServerComponentResponseCancelledError`,
+recognized by `isElementCancellation`. Initialization waits reject and success
+lifecycle hooks are skipped. Existing rendered markup remains in place. Catch
+cancellation when deliberately ignoring a prefetch result; it is not successful HTML.
+
+The error exposes `requestedUrl`, `tagName`, `groupName`, `prefetch`, and response
+metadata in `response` (status, headers, final URL and redirect information).
+The invalid body is not read, so `response.body` is empty.
+For a shared cached request, the hook runs once, and `prefetch` describes the
+caller that started the request. If a render joins a prefetch, both are cancelled
+on rejection without automatically navigating. Failed pending entries are removed,
+so subsequent requests can retry.
+
 ## The response is a template
 
 The returned HTML is treated exactly like the output of `markup()`. doT expressions are evaluated

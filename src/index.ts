@@ -59,6 +59,7 @@ export {
 
 export {
     ElementDisconnectedError,
+    ServerComponentResponseCancelledError,
     isElementCancellation,
 } from "./cancellation.js";
 
@@ -141,6 +142,7 @@ export {
     InternalServerError,
     ServerComponentNotFound,
     ServerComponentBadRequestResponse,
+    InvalidServerComponentResponseError,
     MarkupFetchError,
     DependencyLoadError,
     ElementInitializationError,

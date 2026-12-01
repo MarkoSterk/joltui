@@ -7,10 +7,18 @@ export class ElementDisconnectedError extends Error {
         this.name = "ElementDisconnectedError";
     }
 }
+/** The application handled an invalid fragment; no markup may be committed. */
+export class ServerComponentResponseCancelledError extends Error {
+    constructor(cause) {
+        super("Server component response was handled without rendering.", { cause });
+        this.name = "ServerComponentResponseCancelledError";
+    }
+}
 export function isElementCancellation(error) {
     const visited = new Set();
     while (error instanceof Error && !visited.has(error)) {
-        if (error instanceof ElementDisconnectedError)
+        if (error instanceof ElementDisconnectedError ||
+            error instanceof ServerComponentResponseCancelledError)
             return true;
         visited.add(error);
         error = error.cause;

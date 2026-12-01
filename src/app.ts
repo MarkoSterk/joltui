@@ -2,6 +2,7 @@ import Router, {
     type RouteParameters,
 } from "./router.js";
 import { isElementCancellation } from "./cancellation.js";
+import { InvalidServerComponentResponseError } from "./errorResponse.js";
 import ErrorHandler, {
     type ErrorHandlerClass,
 } from "./errorHandler.js";
@@ -748,6 +749,13 @@ class App<
     ): boolean {
         return this.container
             .matches(selector);
+    }
+
+    /** Returning handles the response but cancels its render/prefetch. */
+    onInvalidServerComponentResponse(
+        error: InvalidServerComponentResponseError,
+    ): void | Promise<void> {
+        throw error;
     }
 
     handleError = async (

@@ -72,3 +72,16 @@ export class ResponseError extends Error {
         this.response = options?.response ?? createErrorResponse();
     }
 }
+
+export class InvalidServerComponentResponseError extends ResponseError {
+    constructor(
+        readonly requestedUrl: string,
+        readonly tagName: string,
+        readonly groupName: string,
+        readonly prefetch: boolean,
+        response: ErrorResponse,
+    ) {
+        super(`Server component '${tagName}' in group '${groupName}' requires X-Joltui-Fragment: 1.`, { response });
+        this.name = "InvalidServerComponentResponseError";
+    }
+}

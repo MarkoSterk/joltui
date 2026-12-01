@@ -1,7 +1,7 @@
-import { captureErrorResponse, createErrorResponse } from "./errorResponse.js";
+import { captureErrorResponse, createErrorResponse, InvalidServerComponentResponseError } from "./errorResponse.js";
 import App, { dataEventEnum, } from "./app.js";
 import { replaceShorthandAttributes } from "./templateAttributes.js";
-import { awaitWithSignal, ElementDisconnectedError, isElementCancellation, } from "./cancellation.js";
+import { awaitWithSignal, ElementDisconnectedError, ServerComponentResponseCancelledError, isElementCancellation, } from "./cancellation.js";
 import doT, {} from "./dotjs/dot.js";
 import { Lifecycle, getLifecycleMethods, } from "./lifecycle.js";
 import { requireElementMetadata, } from "./elementMetadata.js";
@@ -519,6 +519,9 @@ export class CustomElement extends HTMLElement {
         };
     };
     fetchHTML = async (request, optionsOrSignal = {}) => {
+        return this._fetchHTMLRequest(request, optionsOrSignal, false);
+    };
+    _fetchHTMLRequest = async (request, optionsOrSignal, prefetch) => {
         const options = optionsOrSignal instanceof AbortSignal
             ? { signal: optionsOrSignal }
             : optionsOrSignal === null
@@ -536,7 +539,7 @@ export class CustomElement extends HTMLElement {
             throw new TypeError("cacheDuration must be a finite, non-negative number.");
         }
         if (!options.cache || cacheDuration === 0) {
-            return await this._requestHTML(resolvedRequest, signal);
+            return await this._requestHTML(resolvedRequest, signal, prefetch);
         }
         const cacheKey = options.cacheKey ??
             this.app.getServerComponentCacheKey(resolvedRequest);
@@ -544,21 +547,21 @@ export class CustomElement extends HTMLElement {
             cacheKey.trim().length === 0) {
             throw new TypeError("Server component cache key must return a non-empty string.");
         }
-        const sharedRequest = this.app.getOrSetCachedTemplate(cacheKey, cacheDuration, () => this._requestHTML(resolvedRequest, null));
+        const sharedRequest = this.app.getOrSetCachedTemplate(cacheKey, cacheDuration, () => this._requestHTML(resolvedRequest, null, prefetch));
         return signal
             ? await awaitWithSignal(sharedRequest, signal)
             : await sharedRequest;
     };
     prefetchHTML = async (request, options = {}) => {
-        return await this.fetchHTML(request, {
+        return await this._fetchHTMLRequest(request, {
             signal: null,
             cache: true,
             cacheDuration: options.cacheDuration ??
                 this.app.templatesCacheDuration,
             cacheKey: options.cacheKey ?? null,
-        });
+        }, true);
     };
-    _requestHTML = async (request, signal) => {
+    _requestHTML = async (request, signal, prefetch = false) => {
         signal?.throwIfAborted();
         if (!this.app.serverComponentsUrl) {
             throw new Error("If using server components you need to provide the " +
@@ -590,6 +593,12 @@ export class CustomElement extends HTMLElement {
             throw new NetworkError("Failed to fetch requested content. Server unresponsive.", { cause, response: createErrorResponse(context) });
         }
         signal?.throwIfAborted();
+        if (response.headers.get("X-Joltui-Fragment") !== "1") {
+            const error = new InvalidServerComponentResponseError(url, request.tagName, request.groupName, prefetch, createErrorResponse(context, response));
+            await this.app.onInvalidServerComponentResponse(error);
+            signal?.throwIfAborted();
+            throw new ServerComponentResponseCancelledError(error);
+        }
         if (!response.ok) {
             const details = await captureErrorResponse(response, context);
             signal?.throwIfAborted();

@@ -85,6 +85,114 @@ function append(parent, child) {
     return child;
 }
 
+const { InvalidServerComponentResponseError, RenderError } = await import('../dist/errors.js');
+const { ServerComponentResponseCancelledError, isElementCancellation } = await import('../dist/cancellation.js');
+
+for (const status of [200, 403, 500]) {
+    for (const header of [null, '0', 'true']) {
+        test(`invalid fragment header ${header} on ${status} rejects before reading or caching`, async t => {
+            const response = new Response('intercept', {
+                status,
+                headers: header === null ? {} : { 'X-Joltui-Fragment': header },
+            });
+            response.text = () => assert.fail('must not read intercepted markup');
+            t.mock.method(globalThis, 'fetch', async () => response);
+            const element = new TestElement();
+            element._app = makeApp();
+            element.cached = true;
+            await assert.rejects(element.render(), error => {
+                assert.ok(error instanceof InvalidServerComponentResponseError);
+                assert.equal(error.requestedUrl, '/components');
+                assert.equal(error.tagName, 'test-element');
+                assert.equal(error.groupName, 'default');
+                assert.equal(error.prefetch, false);
+                assert.equal(error.response.status, status);
+                assert.equal(error.response.headers.get('X-Joltui-Fragment'), header);
+                return true;
+            });
+            assert.equal(element.innerHTML, '');
+            assert.equal(element.app._templatesCache.size, 0);
+            assert.equal(element.app._pendingTemplateCache.size, 0);
+        });
+    }
+}
+
+test('default fragment error reaches typed application handlers through render causes', async () => {
+    const app = makeApp();
+    let received;
+    class FragmentHandler extends ErrorHandler {
+        invalid(error) { received = error; }
+    }
+    handles(InvalidServerComponentResponseError)(FragmentHandler.prototype.invalid, { kind: 'method' });
+    app._errorHandlerInstances = [new FragmentHandler(app)];
+    const error = new InvalidServerComponentResponseError('/components', 'test-element', 'default', false, {});
+    assert.throws(() => app.onInvalidServerComponentResponse(error), value => value === error);
+    await app.handleError(new RenderError('test-element', { cause: error }));
+    assert.equal(received, error);
+});
+
+test('handled fragment cancels initialization and dependent waits without reporting an error', async t => {
+    t.mock.method(globalThis, 'fetch', async () => new Response('intercept'));
+    const element = new TestElement();
+    element._app = makeApp();
+    const gate = deferred();
+    element.app.onInvalidServerComponentResponse = async () => { await gate.promise; };
+    const initialization = element.initElement();
+    const parent = new TestElement();
+    parent._app = element.app;
+    append(parent, element);
+    parent.querySelectorAll = () => [element];
+    const waiting = assert.rejects(parent._waitForSubelements(), isElementCancellation);
+    gate.resolve();
+    await assert.rejects(initialization, ServerComponentResponseCancelledError);
+    await assert.rejects(element.initComplete, ServerComponentResponseCancelledError);
+    await waiting;
+    assert.equal(element.initializationState, 'rejected');
+    assert.equal(element.innerHTML, '');
+    assert.equal(element.app.errors, 0);
+});
+
+test('handled shared prefetch rejects every consumer, clears pending cache, and permits retry', async t => {
+    const response = deferred();
+    let calls = 0;
+    t.mock.method(globalThis, 'fetch', async () => { calls++; return response.promise; });
+    const element = new TestElement();
+    element._app = makeApp();
+    const seen = [];
+    element.app.onInvalidServerComponentResponse = error => { seen.push(error); };
+    const request = { tagName: 'test-element' };
+    const prefetch = element.prefetchHTML(request);
+    const consumer = element.fetchHTML(request, { cache: true });
+    const outcomes = Promise.all([
+        assert.rejects(prefetch, ServerComponentResponseCancelledError),
+        assert.rejects(consumer, ServerComponentResponseCancelledError),
+    ]);
+    response.resolve(new Response('intercept'));
+    await outcomes;
+    assert.equal(calls, 1);
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].prefetch, true);
+    assert.equal(element.app._templatesCache.size, 0);
+    assert.equal(element.app._pendingTemplateCache.size, 0);
+    t.mock.method(globalThis, 'fetch', async () => new Response('valid', { headers: { 'x-joltui-fragment': '1' } }));
+    assert.equal(await element.prefetchHTML(request), 'valid');
+    assert.equal(element.app._templatesCache.size, 1);
+});
+
+test('handled response preserves existing markup and skips successful rerender lifecycle', async t => {
+    t.mock.method(globalThis, 'fetch', async () => new Response('intercept'));
+    const element = new TestElement();
+    element._app = makeApp();
+    element.app.onInvalidServerComponentResponse = () => {};
+    element.innerHTML = 'existing';
+    const stages = [];
+    element._runLifecycle = async stage => { stages.push(stage); };
+    await assert.rejects(element.rerender(), ServerComponentResponseCancelledError);
+    assert.equal(element.innerHTML, 'existing');
+    assert.deepEqual(stages, [Lifecycle.BEFORE_RERENDER]);
+    assert.equal(element.app.errors, 0);
+});
+
 test("cache clearing removes every stored key and remains explicitly controlled", () => {
     const app = new App({ appName: "Cache tests", dataStructure: { user: "Alice" } });
     app._container = new EventTarget();
@@ -404,7 +512,7 @@ test("a shared fetch survives one consumer disconnecting and populates the cache
     await started.promise;
     disconnect(first);
     await assert.rejects(firstRender, ElementDisconnectedError);
-    response.resolve(new Response("<p>shared</p>"));
+    response.resolve(new Response("<p>shared</p>", { headers: { 'X-Joltui-Fragment': '1' } }));
     await secondRender;
     assert.equal(calls, 1);
     assert.equal(first.innerHTML, "");
@@ -508,6 +616,7 @@ test("response-body cancellation preserves the lifetime cancellation reason", as
     const reading = deferred();
     t.mock.method(globalThis, "fetch", async (_url, { signal }) => ({
         ok: true,
+        headers: new Headers({ 'X-Joltui-Fragment': '1' }),
         text() {
             reading.resolve();
             return new Promise((_resolve, reject) => {
@@ -529,6 +638,7 @@ test("prefetch and render share normalized request cache keys", async t => {
         requests.push({ url, body: JSON.parse(init.body) });
         return {
             ok: true,
+            headers: new Headers({ 'X-Joltui-Fragment': '1' }),
             text: async () => "<p>cached</p>",
         };
     });
@@ -991,7 +1101,7 @@ test("superseding a render leaves its shared cached request available to the lat
     await started.promise;
     const newer = element.rerender();
     await older;
-    response.resolve(new Response("shared HTML"));
+    response.resolve(new Response("shared HTML", { headers: { 'X-Joltui-Fragment': '1' } }));
     await newer;
     assert.equal(requests, 1);
     assert.deepEqual(commits, ["shared HTML"]);

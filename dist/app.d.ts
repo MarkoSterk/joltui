@@ -1,4 +1,5 @@
 import Router, { type RouteParameters } from "./router.js";
+import { InvalidServerComponentResponseError } from "./errorResponse.js";
 import ErrorHandler, { type ErrorHandlerClass } from "./errorHandler.js";
 import { CustomElement, type FetchHtmlRequest } from "./customElement.js";
 import { Lifecycle } from "./lifecycle.js";
@@ -85,6 +86,8 @@ declare class App<TApp extends App<TApp> = any> {
     getElementsByClassName(className: string): HTMLCollectionOf<Element>;
     getElementsByTagName<K extends keyof HTMLElementTagNameMap>(tagName: K): HTMLCollectionOf<HTMLElementTagNameMap[K]>;
     matches(selector: string): boolean;
+    /** Returning handles the response but cancels its render/prefetch. */
+    onInvalidServerComponentResponse(error: InvalidServerComponentResponseError): void | Promise<void>;
     handleError: (error: unknown) => Promise<void>;
     handleErrorOnce: (error: unknown) => Promise<void>;
     addEventListener<K extends keyof AppEventMap>(eventType: K, listener: AppEventListener<K>, options?: boolean | AddEventListenerOptions): void;

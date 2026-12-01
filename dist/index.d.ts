@@ -6,7 +6,7 @@ export type { CustomElementClass, FetchHtmlOptions, FetchHtmlRequest, Initializa
 export type { ElementKind, ElementMetadata, ComponentConfigs, ComponentMetadata, PageConfigs, PageMetadata, LayoutMetadata, AuthenticationMetadata, SubLayoutConfig, } from "./elementMetadata.js";
 export { default as Router, routeEventsEnum, } from "./router.js";
 export { auth } from "./auth.js";
-export { ElementDisconnectedError, isElementCancellation, } from "./cancellation.js";
+export { ElementDisconnectedError, ServerComponentResponseCancelledError, isElementCancellation, } from "./cancellation.js";
 export { getGeneratedPages, registerGeneratedPages, } from "./generatedPages.js";
 export type { Authentication, RouteAuthenticationRequirement, Route, RouteExtras, RouteParameters, ParsedRoute, MatchedRoute, RouterConfig, RedirectOptions, ErrorPageOptions, HandlerArgs, } from "./router.js";
 export { lifecycle, Lifecycle } from "./lifecycle.js";
@@ -17,6 +17,6 @@ export { default as RequestHelper, } from "./requestHelper.js";
 export type { RequestOptions, } from "./requestHelper.js";
 export { lazy, } from "./lazy.js";
 export type { LazyDependency, LazyImportLoader, } from "./lazy.js";
-export { RenderError, DotJSEngineError, MissingMarkupMethod, MethodExecutionError, AuthenticationError, AuthorizationError, NotImplementedError, RouteFailedError, RouteNotFoundError, RouteParametersError, UnsupportedRouteParameterType, NetworkError, HttpRequestError, JsonResponseError, InternalServerError, ServerComponentNotFound, ServerComponentBadRequestResponse, MarkupFetchError, DependencyLoadError, ElementInitializationError, } from "./errors.js";
+export { RenderError, DotJSEngineError, MissingMarkupMethod, MethodExecutionError, AuthenticationError, AuthorizationError, NotImplementedError, RouteFailedError, RouteNotFoundError, RouteParametersError, UnsupportedRouteParameterType, NetworkError, HttpRequestError, JsonResponseError, InternalServerError, ServerComponentNotFound, ServerComponentBadRequestResponse, InvalidServerComponentResponseError, MarkupFetchError, DependencyLoadError, ElementInitializationError, } from "./errors.js";
 export type { ErrorResponse, ResponseErrorOptions } from "./errorResponse.js";
 //# sourceMappingURL=index.d.ts.map
